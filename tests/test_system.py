@@ -44,9 +44,41 @@ def test_wave_detector():
     print(f"  ✓ 识别到阶段: {result['stage']}")
     print(f"  ✓ 阶段描述: {result['desc']}")
     print(f"  ✓ 置信度: {result['confidence']:.2f}")
-    print(f"  ✓ 转折点数量: {len(result['pivots'])}")
+    
+    if 'pivots' in result:
+        print(f"  ✓ 转折点数量: {len(result['pivots'])}")
+    else:
+        print(f"  ⚠️  转折点数量不足，使用趋势判断")
     
     return True
+
+
+def test_multi_period_detection():
+    """测试多周期波浪识别（优化版）"""
+    print("\n测试多周期波浪识别...")
+    
+    from src.wave.detector import WaveDetector
+    
+    try:
+        detector = WaveDetector()
+        
+        # 测试多指数识别
+        test_indices = ['000001.SH', '399300.SZ']
+        
+        for index_code in test_indices:
+            try:
+                result = detector.get_current_market_stage(index_code)
+                print(f"  ✓ {index_code}: 阶段 {result['stage']} (置信度: {result['confidence']:.2f})")
+                print(f"    - 日线: {result['daily_stage']}, 周线: {result['weekly_stage']}")
+                print(f"    - 描述: {result['desc'][:50]}...")
+            except Exception as e:
+                print(f"  ✗ {index_code} 识别失败: {e}")
+        
+        return True
+        
+    except Exception as e:
+        print(f"  ✗ 多周期识别测试失败: {e}")
+        return False
 
 
 def test_feature_calculator():
@@ -199,6 +231,7 @@ def run_all_tests():
     
     tests = [
         ("波浪识别模块", test_wave_detector),
+        ("多周期波浪识别", test_multi_period_detection),
         ("特征计算模块", test_feature_calculator),
         ("选股模块", test_stock_selector),
         ("绩效分析模块", test_performance_analyzer),

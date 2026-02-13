@@ -24,7 +24,7 @@ def main():
     # 1. 初始化
     print("\n[步骤 1/4] 初始化数据获取器和波浪识别器...")
     fetcher = DataFetcher()
-    detector = WaveDetector(retrace_threshold=0.03)
+    detector = WaveDetector()
     print("  ✓ 初始化完成")
 
     # 2. 获取并识别大盘阶段
@@ -39,8 +39,15 @@ def main():
     print(f"    阶段代码: {market_info['stage']}")
     print(f"    阶段描述: {market_info['desc']}")
     print(f"    置信度: {market_info['confidence']:.2f}")
-    print(f"    牛市环境: {'是' if market_info['is_bullish'] else '否'}")
-    print(f"    转折点数量: {len(market_info['pivots'])}")
+    
+    # 根据阶段判断是否是牛市
+    is_bullish = market_info['stage'] in [1, 2, 3]  # 阶段1-3为牛市阶段
+    print(f"    牛市环境: {'是' if is_bullish else '否'}")
+    
+    if 'pivots' in market_info:
+        print(f"    转折点数量: {len(market_info['pivots'])}")
+    else:
+        print(f"    转折点数量: 不足（基于趋势判断）")
 
     # 3. 获取过滤后的股票池
     print(f"\n[步骤 3/4] 正在获取并过滤股票池...")

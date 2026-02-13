@@ -1,311 +1,267 @@
 """
-波浪识别核心模块（Phase 1）
-实现自适应 Zigzag、五浪验证、斐波那契评分、市场阶段识别
+进化版波浪识别引擎（Phase 1 优化版）
+融合逻辑：自适应ATR Zigzag + 严格极值清洗 + 斐波那契铁律验证 + 周线级别校准
 """
 import numpy as np
 import pandas as pd
 from scipy.signal import argrelextrema
+import tushare as ts
 from typing import List, Tuple, Dict, Optional
-from config.settings import WaveConfig
+import logging
+from datetime import datetime, timedelta
+
+# 配置日志
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 
 class WaveDetector:
     """
-    艾略特波浪识别核心类
-    功能：自适应Zigzag、五浪/三浪结构验证、市场阶段映射
+    进化版波浪识别引擎
+    融合逻辑：自适应ATR Zigzag + 严格极值清洗 + 斐波那契铁律验证 + 周线级别校准
     """
     
-    def __init__(self, 
-                 zigzag_order: int = None, 
-                 atr_period: int = None, 
-                 retrace_threshold: float = None, 
-                 fib_tolerance: float = None):
+    def __init__(self, ts_token: Optional[str] = None):
         """
         初始化波浪检测器
         
         Args:
-            zigzag_order: Zigzag极值识别窗口大小
-            atr_period: ATR周期
-            retrace_threshold: 最小转向幅度
-            fib_tolerance: 斐波那契容忍度
+            ts_token: Tushare Token，如果不提供则从环境变量读取
         """
-        self.order = zigzag_order or WaveConfig.ZIGZAG_ORDER
-        self.atr_period = atr_period or WaveConfig.ATR_PERIOD
-        self.retrace_threshold = retrace_threshold or WaveConfig.RETRACE_THRESHOLD
-        self.fib_tolerance = fib_tolerance or WaveConfig.FIB_TOLERANCE
-    
-    def _get_adaptive_pivots(self, df: pd.DataFrame) -> List[Tuple]:
-        """
-        自适应 Zigzag 算法：利用动态阈值识别转折点
+        if ts_token is None:
+            from dotenv import load_dotenv
+            import os
+            load_dotenv()
+            ts_token = os.getenv("TUSHARE_TOKEN")
         
-        Args:
-            df: 包含 close, high, low 列的 DataFrame
-            
-        Returns:
-            pivots: [(索引, 价格, 类型), ...] 类型为 'peak' 或 'trough'
-        """
-        if len(df) < self.order * 2:
-            return []
-            
-        close = df['close'].values
-        high = df['high'].values
-        low = df['low'].values
-        
-        # 1. 识别局部极值
-        peaks_idx = argrelextrema(high, np.greater, order=self.order)[0]
-        troughs_idx = argrelextrema(low, np.less, order=self.order)[0]
-        
-        all_idx = np.sort(np.concatenate([peaks_idx, troughs_idx]))
-        
-        if len(all_idx) == 0:
-            return []
-        
-        # 2. 动态过滤机制
-        last_pivot_val = close[all_idx[0]]
-        last_pivot_idx = all_idx[0]
-        last_type = 'peak' if all_idx[0] in peaks_idx else 'trough'
-        
-        pivots = [(last_pivot_idx, last_pivot_val, last_type)]
-        
-        for i in all_idx[1:]:
-            curr_val = high[i] if i in peaks_idx else low[i]
-            curr_type = 'peak' if i in peaks_idx else 'trough'
-            
-            # 计算回撤幅度
-            if last_pivot_val != 0:
-                retrace = abs(curr_val - last_pivot_val) / last_pivot_val
-            else:
-                retrace = 0
-            
-            # 类型必须交替且回撤足够大
-            if curr_type != last_type and retrace >= self.retrace_threshold:
-                pivots.append((i, curr_val, curr_type))
-                last_pivot_val = curr_val
-                last_type = curr_type
-                last_pivot_idx = i
-            elif curr_type == last_type:
-                # 同类型则更新极值（保持最极值）
-                if (curr_type == 'peak' and curr_val > last_pivot_val) or \
-                   (curr_type == 'trough' and curr_val < last_pivot_val):
-                    pivots[-1] = (i, curr_val, curr_type)
-                    last_pivot_val = curr_val
-        
-        return pivots
-    
-    def _validate_impulse_rules(self, p: List[float]) -> Tuple[bool, float]:
-        """
-        驱动五浪铁律验证及斐波那契评分
-        
-        Args:
-            p: [p0, p1, p2, p3, p4, p5] -> 0起始, 1, 2, 3, 4, 5浪顶点
-            
-        Returns:
-            (is_valid, score): 是否为有效五浪结构，置信度得分
-        """
-        if len(p) < 6:
-            return False, 0.0
-        
-        is_bull = p[1] > p[0]
-        score = 0.0
-        
-        # 铁律1: 浪2不破浪1起点
-        if is_bull:
-            if p[2] <= p[0]: 
-                return False, 0.0
+        if ts_token:
+            ts.set_token(ts_token)
+            self.pro = ts.pro_api(ts_token)
         else:
-            if p[2] >= p[0]: 
-                return False, 0.0
+            self.pro = ts.pro_api()
         
-        # 铁律2: 浪3不是最短
-        w1 = abs(p[1] - p[0])
-        w2 = abs(p[2] - p[1])
-        w3 = abs(p[3] - p[2])
-        w4 = abs(p[4] - p[3])
-        w5 = abs(p[5] - p[4])
-        
-        if w3 < w1 and w3 < w5: 
-            return False, 0.0
-        
-        # 铁律3: 浪4不进入浪1价格区间
-        if is_bull:
-            if p[4] <= p[1]: 
-                return False, 0.0
-        else:
-            if p[4] >= p[1]: 
-                return False, 0.0
-        
-        # 评分项：斐波那契比率（浪3 = 浪1 * 1.618）
-        if w1 > 0:
-            ratio_3_1 = w3 / w1
-            if abs(ratio_3_1 - 1.618) < self.fib_tolerance:
-                score += 0.5
-        
-        # 评分项：交替原则（浪2与浪4回撤深度差异）
-        if w1 > 0 and w3 > 0:
-            r2 = abs(p[2] - p[1]) / w1
-            r4 = abs(p[4] - p[3]) / w3
-            if abs(r2 - r4) > 0.2:  # 深度有明显差异
-                score += 0.5
-        
-        return True, min(score + 0.5, 1.0)  # 基础分0.5 + 评分项
+        # 核心参数配置
+        self.zigzag_atr_mult = 0.6      # ATR转向乘数
+        self.zigzag_order = 10          # 局部极值窗口
+        self.fib_tolerance = 0.08       # 斐波那契容忍度
+        self.ma_long_period = 200       # 牛熊分界线
     
-    def _calculate_atr(self, df: pd.DataFrame, period: int = 20) -> pd.Series:
-        """
-        计算平均真实波幅（ATR）
-        
-        Args:
-            df: 包含 high, low, close 列的 DataFrame
-            period: ATR周期
-            
-        Returns:
-            ATR序列
-        """
+    def _get_atr(self, df: pd.DataFrame, period: int = 14) -> pd.Series:
+        """计算真实波幅 ATR"""
         high = df['high']
         low = df['low']
-        close = df['close']
+        prev_close = df['close'].shift(1)
+        tr = pd.concat([
+            high - low, 
+            (high - prev_close).abs(), 
+            (low - prev_close).abs()
+        ], axis=1).max(axis=1)
+        return tr.rolling(period).mean()
+    
+    def _get_cleaned_pivots(self, df: pd.DataFrame) -> List[Dict]:
+        """
+        核心逻辑：获取严格交替的峰谷序列
+        """
+        df = df.copy().reset_index(drop=True)
+        df['atr'] = self._get_atr(df)
         
-        tr1 = high - low
-        tr2 = abs(high - close.shift())
-        tr3 = abs(low - close.shift())
+        # 1. 基础极值检测
+        peaks = argrelextrema(df['high'].values, np.greater, order=self.zigzag_order)[0]
+        troughs = argrelextrema(df['low'].values, np.less, order=self.zigzag_order)[0]
         
-        tr = pd.concat([tr1, tr2, tr3], axis=1).max(axis=1)
-        atr = tr.rolling(window=period).mean()
+        raw_pivots = []
+        for i in peaks: 
+            raw_pivots.append({'idx': i, 'price': df.at[i, 'high'], 'type': 'peak'})
+        for i in troughs: 
+            raw_pivots.append({'idx': i, 'price': df.at[i, 'low'], 'type': 'trough'})
+        raw_pivots.sort(key=lambda x: x['idx'])
+
+        if not raw_pivots: 
+            return []
+
+        # 2. 严格交替与ATR阈值清洗
+        cleaned = [raw_pivots[0]]
+        for p in raw_pivots[1:]:
+            last = cleaned[-1]
+            current_atr = df.at[p['idx'], 'atr']
+            threshold = current_atr * self.zigzag_atr_mult
+            price_diff = abs(p['price'] - last['price'])
+
+            if p['type'] != last['type']:
+                # 只有当波动超过ATR阈值才确认为转向
+                if price_diff >= threshold:
+                    cleaned.append(p)
+            else:
+                # 同类型极值：保留更极端的一个
+                if (p['type'] == 'peak' and p['price'] > last['price']) or \
+                   (p['type'] == 'trough' and p['price'] < last['price']):
+                    cleaned[-1] = p
         
-        return atr
+        return cleaned
+    
+    def _validate_wave_rules(self, points: List[float]) -> Tuple[bool, float, str]:
+        """
+        核心逻辑：铁律验证与斐波那契评分
+        points: [p0, p1, p2, p3, p4, p5] 对应 1浪起点到5浪终点
+        """
+        if len(points) < 6:
+            return False, 0.0, "点数不足"
+        
+        p0, p1, p2, p3, p4, p5 = points
+        is_bull = p1 > p0
+        score = 0.0
+        
+        # --- 铁律检查 (必须通过) ---
+        # 1. 浪2不破浪1起点
+        if is_bull and p2 <= p0: 
+            return False, 0.0, "浪2破位"
+        if not is_bull and p2 >= p0: 
+            return False, 0.0, "浪2破位"
+        
+        # 2. 浪3不是最短
+        len1, len3, len5 = abs(p1-p0), abs(p3-p2), abs(p5-p4)
+        if len3 < len1 and len3 < len5: 
+            return False, 0.0, "浪3最短"
+        
+        # 3. 浪4不进入浪1领地
+        if is_bull and p4 <= p1: 
+            return False, 0.0, "浪4重叠"
+        if not is_bull and p4 >= p1: 
+            return False, 0.0, "浪4重叠"
+
+        # --- 斐波那契评分 (加分项) ---
+        score += 0.4  # 通过铁律的基础分
+        
+        # 浪2回撤比例评分 (常见 0.5, 0.618)
+        if len1 > 0:
+            retrace_r2 = abs(p1-p2) / len1
+            if any(abs(retrace_r2 - r) < self.fib_tolerance for r in [0.5, 0.618]):
+                score += 0.3
+        
+        # 浪3延伸评分 (常见 1.618, 2.618)
+        if len1 > 0:
+            ext_r3 = len3 / len1
+            if any(abs(ext_r3 - r) < self.fib_tolerance for r in [1.618, 2.618]):
+                score += 0.3
+        
+        return True, min(score, 1.0), "符合驱动浪"
+    
+    def _detect_single_frame(self, df: pd.DataFrame) -> Dict:
+        """单周期识别逻辑"""
+        pivots = self._get_cleaned_pivots(df)
+        
+        if len(pivots) < 6:
+            # 基础趋势兜底
+            ma200 = df['close'].rolling(self.ma_long_period).mean().iloc[-1]
+            curr_price = df['close'].iloc[-1]
+            return {
+                'stage': 1 if curr_price > ma200 else 6,
+                'confidence': 0.3,
+                'desc': "点数不足，基于MA200判定"
+            }
+
+        # 尝试匹配最近的6个点（一个完整的5浪结构）
+        last_six_pivots = pivots[-6:]
+        pts = [p['price'] for p in last_six_pivots]
+        is_valid, score, msg = self._validate_wave_rules(pts)
+
+        last_type = last_six_pivots[-1]['type']
+        
+        # 阶段映射逻辑
+        if is_valid:
+            if last_type == 'peak':  # 刚刚完成5浪上升
+                return {
+                    'stage': 4, 
+                    'confidence': score, 
+                    'desc': '驱动浪结束，进入熊A',
+                    'pivots': pivots
+                }
+            else:  # 完成了4浪回撤，正处于5浪启动
+                return {
+                    'stage': 3, 
+                    'confidence': score, 
+                    'desc': '牛市浪5阶段',
+                    'pivots': pivots
+                }
+        else:
+            # 若不符合标准5浪，通过趋势和最近极点定位
+            curr_price = df['close'].iloc[-1]
+            ma200 = df['close'].rolling(self.ma_long_period).mean().iloc[-1]
+            if curr_price > ma200:
+                if last_type == 'trough': 
+                    return {
+                        'stage': 1, 
+                        'confidence': 0.5, 
+                        'desc': '牛市驱动中(1/3浪)',
+                        'pivots': pivots
+                    }
+                return {
+                    'stage': 2, 
+                    'confidence': 0.4, 
+                    'desc': '牛市调整中(2/4浪)',
+                    'pivots': pivots
+                }
+            else:
+                if last_type == 'peak': 
+                    return {
+                        'stage': 5, 
+                        'confidence': 0.4, 
+                        'desc': '熊市B浪反弹',
+                        'pivots': pivots
+                    }
+                return {
+                    'stage': 6, 
+                    'confidence': 0.5, 
+                    'desc': '熊市C浪主跌',
+                    'pivots': pivots
+                }
+    
+    def get_current_market_stage(self, index_code: str = '000001.SH') -> Dict:
+        """
+        对外主接口：实现周线校准日线的多周期逻辑
+        """
+        # 1. 获取数据
+        end_date = datetime.now().strftime('%Y%m%d')
+        start_date = (datetime.now() - timedelta(days=365*4)).strftime('%Y%m%d')
+        
+        df_daily = self.pro.index_daily(ts_code=index_code, start_date=start_date, end_date=end_date)
+        df_daily = df_daily.sort_values('trade_date').reset_index(drop=True)
+        
+        # 2. 生成周线数据
+        df_daily['trade_date_dt'] = pd.to_datetime(df_daily['trade_date'])
+        df_weekly = df_daily.resample('W', on='trade_date_dt').agg({
+            'high': 'max', 
+            'low': 'min', 
+            'close': 'last', 
+            'open': 'first', 
+            'vol': 'sum'
+        }).dropna().reset_index()
+
+        # 3. 分别计算
+        daily_res = self._detect_single_frame(df_daily)
+        weekly_res = self._detect_single_frame(df_weekly)
+
+        # 4. 校准逻辑：如果周线处于明确的熊市阶段，强制修正日线
+        final_res = daily_res.copy()
+        if weekly_res['stage'] in [4, 6] and weekly_res['confidence'] > 0.5:
+            final_res['stage'] = weekly_res['stage']
+            final_res['desc'] += " (受周线级别压制修正)"
+            final_res['confidence'] = (daily_res['confidence'] + weekly_res['confidence']) / 2
+
+        logger.info(f"市场阶段分析完成: {index_code} -> 阶段 {final_res['stage']}")
+        
+        # 添加额外信息
+        final_res['index_code'] = index_code
+        final_res['daily_stage'] = daily_res['stage']
+        final_res['weekly_stage'] = weekly_res['stage']
+        final_res['pivot_count'] = len(final_res.get('pivots', []))
+        
+        return final_res
+    
+    # --- 保持向后兼容的接口 ---
     
     def detect_market_stage(self, df: pd.DataFrame) -> Dict:
         """
-        综合识别当前市场阶段（1-6）
-        
-        Args:
-            df: 指数日线数据 DataFrame
-            
-        Returns:
-            {
-                'stage': int,           # 阶段编号（1-6）
-                'desc': str,            # 阶段描述
-                'confidence': float,    # 置信度（0-1）
-                'pivots': List[Tuple], # 关键转折点
-                'is_bullish': bool     # 是否为牛市环境
-            }
+        向后兼容接口：从DataFrame直接识别波浪阶段
         """
-        if len(df) < 100:
-            return {
-                'stage': 0,
-                'desc': '数据不足，至少需要100个交易日数据',
-                'confidence': 0,
-                'pivots': [],
-                'is_bullish': False
-            }
-        
-        # 获取转折点
-        pivots = self._get_adaptive_pivots(df)
-        
-        if len(pivots) < 4:
-            return {
-                'stage': 0,
-                'desc': '转折点不足，无法识别波浪结构',
-                'confidence': 0,
-                'pivots': pivots,
-                'is_bullish': False
-            }
-        
-        # 获取最新状态
-        last_p = pivots[-1]
-        last_type = last_p[2]
-        prices = [x[1] for x in pivots]
-        
-        # 计算长期趋势（MA200）
-        ma200 = df['close'].rolling(200).mean().iloc[-1]
-        curr_price = df['close'].iloc[-1]
-        is_bullish = curr_price > ma200
-        
-        # 尝试匹配五浪结构
-        stage = 0
-        desc = "未知"
-        confidence = 0.5
-        
-        if len(prices) >= 6:
-            is_impulse, imp_score = self._validate_impulse_rules(prices[-6:])
-            if is_impulse:
-                if last_type == 'peak':
-                    # 五浪刚刚完成，可能进入熊A
-                    stage = 4
-                    desc = "驱动浪结束，熊市A浪风险"
-                    confidence = 0.8
-                else:
-                    # 浪4回撤完成，正在浪5中
-                    stage = 3
-                    desc = "牛市浪5（末期）"
-                    confidence = 0.7
-            else:
-                # 未匹配五浪，根据极值排列和趋势判定
-                if is_bullish:
-                    if last_type == 'trough':
-                        stage = 1
-                        desc = "牛市驱动浪（浪1/3）"
-                        confidence = 0.6
-                    else:
-                        stage = 2
-                        desc = "牛市调整浪（浪2/4）"
-                        confidence = 0.6
-                else:
-                    if last_type == 'peak':
-                        stage = 5
-                        desc = "熊市B浪（反弹）"
-                        confidence = 0.5
-                    else:
-                        stage = 6
-                        desc = "熊市C浪（主跌）"
-                        confidence = 0.7
-        else:
-            # 转折点不足6个，简化判定
-            if is_bullish:
-                if last_type == 'trough':
-                    stage = 1
-                    desc = "牛市驱动浪（浪1/3）"
-                    confidence = 0.5
-                else:
-                    stage = 2
-                    desc = "牛市调整浪（浪2/4）"
-                    confidence = 0.5
-            else:
-                if last_type == 'peak':
-                    stage = 5
-                    desc = "熊市B浪（反弹）"
-                    confidence = 0.4
-                else:
-                    stage = 6
-                    desc = "熊市C浪（主跌）"
-                    confidence = 0.6
-        
-        return {
-            'stage': stage,
-            'desc': desc,
-            'confidence': confidence,
-            'pivots': pivots,
-            'is_bullish': is_bullish
-        }
-    
-    def get_wave_points_for_visualization(self, df: pd.DataFrame) -> List[Dict]:
-        """
-        获取用于可视化的波浪转折点
-        
-        Args:
-            df: 指数日线数据 DataFrame
-            
-        Returns:
-            [{'date': str, 'price': float, 'type': str}, ...]
-        """
-        pivots = self._get_adaptive_pivots(df)
-        result = []
-        
-        for idx, price, pivot_type in pivots:
-            date = df.iloc[idx].get('trade_date') or df.index[idx]
-            result.append({
-                'date': str(date),
-                'price': float(price),
-                'type': pivot_type
-            })
-        
-        return result
+        return self._detect_single_frame(df)

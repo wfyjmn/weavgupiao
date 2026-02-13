@@ -128,19 +128,19 @@ def main():
         epilog="""
 示例:
   # 每日选股
-  python main.py --mode daily
+  python src/main.py daily
   
   # 快速测试（只处理少量股票）
-  python main.py --mode daily --test --max-stocks 20
+  python src/main.py daily --test --max-stocks 20
   
   # 执行回测
-  python main.py --mode backtest --start-date 2023-01-01 --end-date 2024-12-31
+  python src/main.py backtest --start-date 2023-01-01 --end-date 2024-12-31
   
   # 使用缓存数据回测
-  python main.py --mode backtest --cache
+  python src/main.py backtest --cache
   
   # 分析市场阶段
-  python main.py --mode analyze --index 000001.SH
+  python src/main.py analyze --index 000001.SH
         """
     )
     

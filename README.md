@@ -69,30 +69,30 @@ TUSHARE_TOKEN = "your_tushare_token_here"  # 替换为您的 Token
 
 ```bash
 # 正常模式（处理全市场）
-python src/main.py --mode daily
+python src/main.py daily
 
 # 测试模式（只处理少量股票）
-python src/main.py --mode daily --test --max-stocks 20
+python src/main.py daily --test --max-stocks 20
 ```
 
 #### 策略回测
 
 ```bash
 # 指定时间范围回测
-python src/main.py --mode backtest --start-date 2023-01-01 --end-date 2024-12-31
+python src/main.py backtest --start-date 2023-01-01 --end-date 2024-12-31
 
 # 使用缓存数据回测（更快）
-python src/main.py --mode backtest --cache
+python src/main.py backtest --cache
 
 # 测试模式回测
-python src/main.py --mode backtest --test --max-stocks 50
+python src/main.py backtest --test --max-stocks 50
 ```
 
 #### 市场阶段分析
 
 ```bash
 # 分析上证指数当前阶段
-python src/main.py --mode analyze --index 000001.SH
+python src/main.py analyze --index 000001.SH
 ```
 
 ## 📊 核心功能

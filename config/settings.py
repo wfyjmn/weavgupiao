@@ -4,6 +4,10 @@
 """
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+# 加载 .env 文件
+load_dotenv()
 
 # ==================== 项目路径配置 ====================
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -22,8 +26,15 @@ for dir_path in [RAW_DATA_DIR, FEATURES_DIR, RESULTS_DIR, LOGS_DIR, FIGURES_DIR,
 
 
 # ==================== Tushare 配置 ====================
-# 请在环境变量或此处设置您的 Tushare Token
-TUSHARE_TOKEN = os.getenv("TUSHARE_TOKEN", "your_tushare_token_here")
+# 从环境变量读取 Tushare Token（优先从 .env 文件读取）
+TUSHARE_TOKEN = os.getenv("TUSHARE_TOKEN", "")
+
+if not TUSHARE_TOKEN:
+    raise ValueError(
+        "TUSHARE_TOKEN 未设置！\n"
+        "请在 .env 文件中设置 TUSHARE_TOKEN\n"
+        "获取 Token: https://tushare.pro/register"
+    )
 
 # 默认指数代码（大盘参考）
 DEFAULT_INDEX_CODE = "000001.SH"  # 上证指数

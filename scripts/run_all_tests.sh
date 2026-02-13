@@ -58,6 +58,7 @@ run_test "Phase 2 特征工程测试" "python tests/test_phase2_feature_engineer
 run_test "Phase 3 选股器测试" "python tests/test_phase3_stock_selector.py"
 run_test "Phase 4 回测引擎测试" "python tests/test_phase4_backtest_engine.py"
 run_test "Phase 5 优化器测试" "python tests/test_phase5_optimizer.py"
+run_test "Phase 6 风险管理测试" "python tests/test_phase6_risk_manager.py"
 
 # 计算运行时间
 END_TIME=$(date +%s)
@@ -101,6 +102,7 @@ cat > outputs/reports/test_summary.txt << EOF
 7. Phase 3 选股器测试
 8. Phase 4 回测引擎测试
 9. Phase 5 优化器测试
+10. Phase 6 风险管理测试
 EOF
 
 # 判断总体结果

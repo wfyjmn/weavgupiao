@@ -9,11 +9,12 @@
 - **行业分散**：自动分散行业风险，避免集中持仓
 - **完整回测**：内置回测引擎，支持绩效分析和可视化
 - **灵活配置**：所有参数集中在配置文件，便于调优
+- **风险控制**：多层次风控体系，确保策略安全
 
 ## ✅ 项目状态
 
 **开发状态**: 🟢 全部完成并验证  
-**测试覆盖率**: 15/15（100%）  
+**测试覆盖率**: 22/22（100%）  
 **Python 版本**: 3.9.8+  
 **最后更新**: 2025-01-XX
 
@@ -51,7 +52,20 @@
     ├── 样本外测试 (OOS)
     ├── 敏感度分析
     └── API 限制保护
+└── Phase 6: 风险管理 ✅
+    ├── 系统性风险评估
+    ├── 黑名单管理
+    ├── 动态仓位控制
+    └── 个股风控（止损）
 ```
+
+### 系统总指挥
+
+**run_system.py** - 总指挥脚本
+- 协调六大模块
+- 全自动化选股流程
+- 风险控制集成
+- 一键执行
 
 ## 📊 项目结构
 
@@ -78,6 +92,8 @@
 │   │   └── backtest_engine.py # BacktestEngine（完整版）
 │   └── optimization/          # Phase 5: 参数优化
 │       └── optimizer.py       # StrategyOptimizer（参数优化器）
+│   └── risk/                  # Phase 6: 风险管理
+│       └── risk_manager.py    # RiskManager（风险管理器）
 │   ├── utils/                 # 工具模块
 │   │   ├── logger.py          # 日志工具
 │   │   ├── decorators.py      # 装饰器
@@ -94,9 +110,11 @@
 │   ├── test_phase2_feature_engineer.py
 │   ├── test_phase3_stock_selector.py
 │   ├── test_phase4_backtest_engine.py
-│   └── test_phase5_optimizer.py
+│   ├── test_phase5_optimizer.py
+│   └── test_phase6_risk_manager.py
 ├── scripts/                   # 脚本文件
 │   └── run_all_tests.sh       # 一键测试脚本
+├── run_system.py              # 系统总指挥（一键执行）
 ├── data/                      # 数据目录
 │   ├── raw/                   # 原始数据缓存
 │   ├── features/              # 预计算特征
@@ -163,6 +181,22 @@ python src/main.py backtest --test --max-stocks 50
 python src/main.py analyze --index 000001.SH
 ```
 
+#### 一键自动化选股（推荐）
+
+```bash
+# 运行总指挥脚本（包含风控）
+python run_system.py
+```
+
+**说明**：
+- `run_system.py` 是系统的总指挥脚本
+- 自动协调六大模块完成选股
+- 包含系统性风险评估
+- 自动生成决策报表
+- 输出文件：`data/results/decision_YYYYMMDD.csv`
+python src/main.py analyze --index 000001.SH
+```
+
 ## 📊 核心功能
 
 ### Phase 1: 波浪识别（WaveDetector）
@@ -216,6 +250,20 @@ python src/main.py analyze --index 000001.SH
 - **样本外测试 (OOS)**：验证策略稳健性
 - **敏感度分析**：评估参数对绩效的影响
 - **API 限制保护**：避免触发频率限制
+
+### Phase 6: 风险管理（RiskManager）
+
+- **系统性风险评估**：大盘趋势恶化时强制空仓
+- **黑名单管理**：维护风险股票名单
+- **动态仓位控制**：根据置信度调整持仓数量
+- **个股风控**：提供止损建议和持仓风险检查
+
+### 系统总指挥（run_system.py）
+
+- **一键执行**：自动运行完整选股流程
+- **风险集成**：系统性风险自动检测
+- **智能调仓**：动态仓位管理
+- **报表生成**：自动生成决策报表
 
 ## ⚙️ 配置说明
 

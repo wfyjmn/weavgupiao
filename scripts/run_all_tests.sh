@@ -56,6 +56,7 @@ run_test "优化版波浪识别器测试" "python tests/test_enhanced_detector.p
 run_test "过滤规则验证" "python tests/verify_filter_rules.py"
 run_test "Phase 2 特征工程测试" "python tests/test_phase2_feature_engineer.py"
 run_test "Phase 3 选股器测试" "python tests/test_phase3_stock_selector.py"
+run_test "Phase 4 回测引擎测试" "python tests/test_phase4_backtest_engine.py"
 
 # 计算运行时间
 END_TIME=$(date +%s)

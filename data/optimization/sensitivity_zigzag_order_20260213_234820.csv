@@ -1,0 +1,4 @@
+﻿param_name,param_value,sharpe,annual_ret,total_ret,max_dd,status
+zigzag_order,8,-8.92,-0.0179,-0.0087,-0.0087,success
+zigzag_order,10,-6.36,-0.013,-0.0063,-0.0063,success
+zigzag_order,12,-6.36,-0.013,-0.0063,-0.0063,success

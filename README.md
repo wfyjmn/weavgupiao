@@ -13,7 +13,7 @@
 ## ✅ 项目状态
 
 **开发状态**: 🟢 全部完成并验证  
-**测试覆盖率**: 8/8（100%）  
+**测试覆盖率**: 15/15（100%）  
 **Python 版本**: 3.9.8+  
 **最后更新**: 2025-01-XX
 
@@ -45,6 +45,12 @@
     ├── 严格去前瞻
     ├── 交易成本建模
     └── 绩效度量
+└── Phase 5: 参数优化 ✅
+    ├── 参数网格生成（729 种组合）
+    ├── 并行优化引擎（多线程）
+    ├── 样本外测试 (OOS)
+    ├── 敏感度分析
+    └── API 限制保护
 ```
 
 ## 📊 项目结构
@@ -70,6 +76,8 @@
 │   │   ├── analyzer.py        # PerformanceAnalyzer（绩效分析）
 │   │   ├── runner.py          # BacktestRunner（回测运行器）
 │   │   └── backtest_engine.py # BacktestEngine（完整版）
+│   └── optimization/          # Phase 5: 参数优化
+│       └── optimizer.py       # StrategyOptimizer（参数优化器）
 │   ├── utils/                 # 工具模块
 │   │   ├── logger.py          # 日志工具
 │   │   ├── decorators.py      # 装饰器
@@ -85,13 +93,18 @@
 │   ├── test_enhanced_detector.py
 │   ├── test_phase2_feature_engineer.py
 │   ├── test_phase3_stock_selector.py
-│   └── test_phase4_backtest_engine.py
+│   ├── test_phase4_backtest_engine.py
+│   └── test_phase5_optimizer.py
 ├── scripts/                   # 脚本文件
 │   └── run_all_tests.sh       # 一键测试脚本
 ├── data/                      # 数据目录
 │   ├── raw/                   # 原始数据缓存
 │   ├── features/              # 预计算特征
-│   └── results/               # 回测/选股结果
+│   ├── results/               # 回测/选股结果
+│   └── optimization/          # 优化结果
+│       ├── grid_search_results_*.csv
+│       ├── oos_comparison_*.json
+│       └── sensitivity_*_*.csv
 ├── outputs/                   # 输出目录
 │   ├── logs/                  # 日志文件
 │   ├── reports/               # 报告文件
@@ -196,6 +209,14 @@ python src/main.py analyze --index 000001.SH
 - **绩效分析**：计算夏普、最大回撤、胜率等指标
 - **可视化**：绘制净值曲线、回撤图、阶段分布
 
+### Phase 5: 参数优化（StrategyOptimizer）
+
+- **参数网格生成**：自动生成所有参数组合（729 种）
+- **并行优化引擎**：多线程加速搜索
+- **样本外测试 (OOS)**：验证策略稳健性
+- **敏感度分析**：评估参数对绩效的影响
+- **API 限制保护**：避免触发频率限制
+
 ## ⚙️ 配置说明
 
 所有参数集中在 `config/settings.py`：
@@ -234,6 +255,21 @@ class BacktestConfig:
     INITIAL_CAPITAL = 1000000         # 初始资金（100万）
     COMMISSION_RATE = 0.0003          # 手续费率（万三）
     REBALANCE_FREQUENCY = "weekly"    # 调仓频率
+```
+
+### 参数优化参数（Phase 5）
+
+```python
+# 参数空间（在 optimizer.py 中定义）
+param_grid = {
+    'zigzag_order': [8, 10, 12],              # 波浪识别窗口
+    'atr_mult': [0.5, 0.6, 0.7],              # ATR 乘数
+    'price_weight_bull1': [0.5, 0.6, 0.7],    # 牛市 1/3 浪价格权重
+    'quality_weight_bull1': [0.3, 0.4, 0.5],  # 牛市 1/3 浪质量权重
+    'price_weight_bull5': [0.3, 0.4, 0.5],    # 牛市 5 浪价格权重
+    'quality_weight_bull5': [0.5, 0.6, 0.7],  # 牛市 5 浪质量权重
+    'max_stocks': [5]                         # 最大持仓数
+}
 ```
 
 ## 📈 回测结果示例
@@ -283,6 +319,37 @@ SCORE_WEIGHTS = {
 def execute_custom_trade(self, ...):
     """自定义交易逻辑"""
     # 实现逻辑
+```
+
+### 参数优化使用
+
+使用优化器寻找最优参数：
+
+```python
+from src.optimization.optimizer import StrategyOptimizer
+
+optimizer = StrategyOptimizer()
+
+# 快速测试（10-20 分钟）
+results = optimizer.grid_search(
+    start_date='20210101',
+    end_date='20221231',
+    max_workers=2,
+    subset=['zigzag_order', 'atr_mult', 'max_stocks']
+)
+
+# 样本外测试
+best_params = {...}
+optimizer.perform_oos_test(best_params)
+
+# 敏感度分析
+optimizer.sensitivity_analysis(
+    base_params=best_params,
+    param_name='zigzag_order',
+    param_values=[8, 10, 12],
+    start_date='20210101',
+    end_date='20231231'
+)
 ```
 
 ## 📞 技术支持

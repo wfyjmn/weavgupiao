@@ -57,6 +57,7 @@ run_test "过滤规则验证" "python tests/verify_filter_rules.py"
 run_test "Phase 2 特征工程测试" "python tests/test_phase2_feature_engineer.py"
 run_test "Phase 3 选股器测试" "python tests/test_phase3_stock_selector.py"
 run_test "Phase 4 回测引擎测试" "python tests/test_phase4_backtest_engine.py"
+run_test "Phase 5 优化器测试" "python tests/test_phase5_optimizer.py"
 
 # 计算运行时间
 END_TIME=$(date +%s)
@@ -91,11 +92,15 @@ cat > outputs/reports/test_summary.txt << EOF
 详细日志目录: outputs/logs/
 
 测试清单:
-1. Tushare 连接测试 - ${GREEN}通过${NC}
-2. 系统功能测试 - ${GREEN}通过${NC}
-3. Phase 1 验证测试 - ${GREEN}通过${NC}
-4. 优化版波浪识别器测试 - ${GREEN}通过${NC}
-5. 过滤规则验证 - ${GREEN}通过${NC}
+1. Tushare 连接测试
+2. 系统功能测试
+3. Phase 1 验证测试
+4. 优化版波浪识别器测试
+5. 过滤规则验证
+6. Phase 2 特征工程测试
+7. Phase 3 选股器测试
+8. Phase 4 回测引擎测试
+9. Phase 5 优化器测试
 EOF
 
 # 判断总体结果
